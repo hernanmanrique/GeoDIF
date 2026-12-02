@@ -8,13 +8,14 @@
 // roads, borders and, from zoom FROM-TO, town names.
 //
 // Use, once a map has loaded:   addDetailBasemap(map, COLORS.ocean);
+// Other colours for one map:     addDetailBasemap(map, COLORS.ocean, { land: COLORS.land });
 // ------------------------------------------------------------------
 (function () {
   const FROM = 5.5;   // zoom where Natural Earth city names start fading into OpenStreetMap ones
   const TO   = 6.5;   // zoom where only OpenStreetMap names are left
 
   // Basemap colours (light blue land, as in the Esri maps)
-  const DETAIL = {
+  const DEFAULT = {
     land:    "#90aad8",
     wetland: "#7f98c6",
     road:    "rgba(255, 255, 255, 0.6)",
@@ -31,8 +32,9 @@
   const fadeIn  = (max = 1) => ["interpolate", ["linear"], ["zoom"], FROM, 0, TO, max];
   const fadeOut = (max = 1) => ["interpolate", ["linear"], ["zoom"], FROM, max, TO, 0];
 
-  window.addDetailBasemap = function (map, oceanColor) {
+  window.addDetailBasemap = function (map, oceanColor, colors = {}) {
     const has = id => !!map.getLayer(id);
+    const DETAIL = { ...DEFAULT, ...colors };   // default colours, unless the map gives its own
 
     // I. Hide the Natural Earth land and borders: OpenStreetMap is used at every zoom.
     //    The background becomes the land colour; the sea is drawn on top of it.

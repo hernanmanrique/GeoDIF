@@ -18,7 +18,7 @@
     :root {
       --space: #010b19;   /* near-black space around the globe */
       --ocean: #132f55;   /* deep navy sea */
-      --land: #90aad8;    /* light blue land (same as shared/js/detail-basemap.js) */
+      --land: #3e5a55;    /* dark green-grey land (this globe keeps its own colours) */
       --border: #b98a96;  /* muted pink borders */
     }
 
@@ -248,7 +248,8 @@
     // IV. Load the connections and draw them
     // ------------------------------------------------------------------
     map.on("load", async () => {
-      addDetailBasemap(map, COLORS.ocean);   // detailed basemap when zoomed in (shared/js/detail-basemap.js)
+      // OpenStreetMap coastline and borders (shared/js/detail-basemap.js), in this globe's green colours
+      addDetailBasemap(map, COLORS.ocean, { land: COLORS.land, wetland: "#4c6b70", road: "rgba(255, 255, 255, 0.25)", text: "#e8edf2", halo: "rgba(0, 0, 0, 0.5)" });
       const data = await fetch(CONNECTIONS_URL).then(r => r.json());
 
       // Flow types present in the data, sorted by ORDER
