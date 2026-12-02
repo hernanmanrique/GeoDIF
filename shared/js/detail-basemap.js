@@ -1,20 +1,19 @@
 // ------------------------------------------------------------------
 // Detailed basemap for zoomed-in views, shared by all maps
 //
-// The Natural Earth countries file (1:50m) is fine for the globe, but too
-// rough when zoomed in: coastlines become straight lines and ports end up
-// "in the sea". So, between zoom FROM and TO, this script fades out the
-// Natural Earth layers and fades in OpenStreetMap data from OpenFreeMap
-// (free, no API key): real coastline, wetlands, rivers, roads, borders
-// and town names.
+// The Natural Earth countries file (1:50m) is too rough when zoomed in:
+// coastlines become straight lines and ports end up "in the sea". So this
+// script replaces its land and borders with OpenStreetMap data from
+// OpenFreeMap (free, no API key), at every zoom: coastline, wetlands, rivers,
+// roads, borders and, from zoom FROM-TO, town names.
 //
 // Use, once a map has loaded:   addDetailBasemap(map, COLORS.ocean);
 // ------------------------------------------------------------------
 (function () {
-  const FROM = 5.5;   // zoom where the switch starts
-  const TO   = 6.5;   // zoom where only the detailed basemap is left
+  const FROM = 5.5;   // zoom where Natural Earth city names start fading into OpenStreetMap ones
+  const TO   = 6.5;   // zoom where only OpenStreetMap names are left
 
-  // Colours of the detailed basemap (light blue land, as in the Esri maps)
+  // Basemap colours (light blue land, as in the Esri maps)
   const DETAIL = {
     land:    "#90aad8",
     wetland: "#7f98c6",
@@ -35,11 +34,14 @@
   window.addDetailBasemap = function (map, oceanColor) {
     const has = id => !!map.getLayer(id);
 
-    // I. Fade out the Natural Earth layers (land, borders, outline, city names)
-    map.setPaintProperty("ocean", "background-color",
-      ["interpolate", ["linear"], ["zoom"], FROM, oceanColor, TO, DETAIL.land]);   // background becomes land...
-    if (has("land"))          map.setPaintProperty("land", "fill-opacity", fadeOut());
-    if (has("borders"))       map.setPaintProperty("borders", "line-opacity", fadeOut(0.7));
+    // I. Hide the Natural Earth land and borders: OpenStreetMap is used at every zoom.
+    //    The background becomes the land colour; the sea is drawn on top of it.
+    map.setPaintProperty("ocean", "background-color", DETAIL.land);
+    if (has("land"))    map.setLayoutProperty("land", "visibility", "none");
+    if (has("borders")) map.setLayoutProperty("borders", "visibility", "none");
+
+    // Natural Earth names and the country outline stay for the zoomed-out view,
+    // and fade out when zooming in (OpenStreetMap town names take over)
     if (has("focus-outline")) map.setPaintProperty("focus-outline", "line-opacity", fadeOut());
     if (has("city-labels"))   map.setPaintProperty("city-labels", "text-opacity", fadeOut());
     if (has("city-dots"))     map.setPaintProperty("city-dots", "circle-opacity", fadeOut());
@@ -47,15 +49,15 @@
     // II. Add the OpenStreetMap layers, under the country names
     map.addSource("osm", { type: "vector", url: TILES_URL, attribution: ATTRIBUTION });
     const before = has("country-labels") ? "country-labels" : undefined;
-    const add = layer => map.addLayer({ source: "osm", minzoom: FROM, ...layer }, before);
+    const add = layer => map.addLayer({ source: "osm", ...layer }, before);
 
-    add({ id: "osm-wetland", type: "fill", "source-layer": "landcover",
+    add({ id: "osm-wetland", type: "fill", "source-layer": "landcover", minzoom: 5,
           filter: ["==", ["get", "class"], "wetland"],
-          paint: { "fill-color": DETAIL.wetland, "fill-opacity": fadeIn(0.7) } });
+          paint: { "fill-color": DETAIL.wetland, "fill-opacity": 0.7 } });
 
-    // ...and the sea and lakes are drawn on top of it, with the real coastline
+    // Sea and lakes, with a coastline that gets more detailed as you zoom in
     add({ id: "osm-water", type: "fill", "source-layer": "water",
-          paint: { "fill-color": oceanColor, "fill-opacity": fadeIn() } });
+          paint: { "fill-color": oceanColor } });
 
     add({ id: "osm-rivers", type: "line", "source-layer": "waterway", minzoom: 7,
           filter: ["==", ["get", "class"], "river"],
@@ -69,9 +71,10 @@
 
     add({ id: "osm-borders", type: "line", "source-layer": "boundary",
           filter: ["all", ["==", ["get", "admin_level"], 2], ["==", ["get", "maritime"], 0]],
-          paint: { "line-color": DETAIL.border, "line-width": 1.2, "line-opacity": fadeIn() } });
+          paint: { "line-color": DETAIL.border,
+                   "line-width": ["interpolate", ["linear"], ["zoom"], 2, 0.6, 8, 1.2] } });
 
-    add({ id: "osm-places", type: "symbol", "source-layer": "place",
+    add({ id: "osm-places", type: "symbol", "source-layer": "place", minzoom: FROM,
           filter: ["match", ["get", "class"], ["city", "town", "village"], true, false],
           layout: { "text-field": ["coalesce", ["get", "name:latin"], ["get", "name"]],
                     "text-font": ["OpenSans-Regular"],                  // font stored in the repo
